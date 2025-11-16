@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Green Tree Class</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body {
+    font-family: 'Vazirmatn', sans-serif;
+    background-color: #0f172a;
+    color: #e2e8f0;
+  }
+</style>
+</head>
+<body class="p-4">
+
+<h1 class="text-center text-3xl font-bold text-green-400 mb-8">🌲 درخت کاج سبز - Green Tree Class</h1>
+
+<div id="timerBox" class="hidden fixed top-4 left-1/2 -translate-x-1/2 bg-gray-800 border border-gray-700 shadow-lg rounded-2xl px-8 py-3 text-center">
+  <h3 class="text-lg font-semibold text-green-400">⏳ زمان کلاس</h3>
+  <div id="timerDisplay" class="text-2xl font-bold mt-1"></div>
+</div>
+
+<!-- بخش معلم -->
+<div class="bg-gray-800 border border-gray-700 rounded-2xl p-4 mb-6">
+  <h2 class="text-xl font-bold text-green-400 mb-4">افزودن معلم</h2>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <input id="teacherName" placeholder="نام معلم" class="p-2 rounded bg-gray-700 text-white">
+    <input id="teacherPhone" placeholder="شماره موبایل" class="p-2 rounded bg-gray-700 text-white">
+    <button id="addTeacher" class="bg-green-600 hover:bg-green-700 rounded text-white p-2 font-bold">افزودن معلم</button>
+  </div>
+  <div id="teachersList" class="mt-4 text-sm"></div>
+</div>
+
+<!-- بخش دانش‌آموز -->
+<div class="bg-gray-800 border border-gray-700 rounded-2xl p-4 mb-6">
+  <h2 class="text-xl font-bold text-green-400 mb-4">افزودن دانش‌آموز</h2>
+  <select id="teacherSelect" class="p-2 rounded bg-gray-700 text-white w-full mb-3"></select>
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+    <input id="studentName" placeholder="نام دانش‌آموز" class="p-2 rounded bg-gray-700 text-white">
+    <input id="studentPhone" placeholder="شماره موبایل" class="p-2 rounded bg-gray-700 text-white">
+    <input id="studentCode" placeholder="کد ملی" class="p-2 rounded bg-gray-700 text-white">
+    <button id="addStudent" class="bg-green-600 hover:bg-green-700 rounded text-white p-2 font-bold">افزودن</button>
+  </div>
+  <div id="studentsList" class="mt-4 text-sm"></div>
+</div>
+
+<!-- دکمه‌های کلاس -->
+<div class="flex justify-center gap-3 mb-10">
+  <button id="startClass" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl">شروع کلاس</button>
+  <button id="endClass" class="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl">پایان کلاس</button>
+  <button id="showReports" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl">گزارش‌ها</button>
+</div>
+
+<footer class="text-center text-gray-400 text-sm mt-10">© ساخته شده توسط MKStudio16 — تمامی حقوق محفوظ است.</footer>
+
+<script>
+const STORAGE_KEY = "green_tree_class_v2";
+let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || { teachers: [] };
+let activeSession = null;
+let timerInterval = null;
+let remainingSeconds = 0;
+
+// ذخیره
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+// ایجاد آیدی
+function genId(){ return Math.random().toString(36).substr(2,9); }
+
+// افزودن معلم
+document.getElementById("addTeacher").onclick = () => {
+  const name = teacherName.value.trim(), phone = teacherPhone.value.trim();
+  if(!name || !phone) return alert("نام و موبایل را وارد کنید");
+  data.teachers.push({ id: genId(), name, phone, students: [], sessions: [] });
+  save(); renderTeachers();
+  teacherName.value = teacherPhone.value = "";
+};
+
+function renderTeachers(){
+  const sel = document.getElementById("teacherSelect");
+  sel.innerHTML = '<option value="">انتخاب معلم...</option>';
+  teachersList.innerHTML = "";
+  data.teachers.forEach(t => {
+    sel.innerHTML += `<option value="${t.id}">${t.name} (${t.phone})</option>`;
+    teachersList.innerHTML += `<div class='mt-2 border-b border-gray-700 pb-1 flex justify-between'><span>${t.name}</span><button onclick="deleteTeacher('${t.id}')" class='text-red-400 text-sm'>حذف</button></div>`;
+  });
+}
+renderTeachers();
+
+// افزودن دانش‌آموز
+document.getElementById("addStudent").onclick = () => {
+  const tid = teacherSelect.value;
+  if(!tid) return alert("ابتدا معلم را انتخاب کنید");
+  const name = studentName.value.trim(), phone = studentPhone.value.trim(), code = studentCode.value.trim();
+  if(!name || !code) return alert("نام و کد ملی لازم است");
+  const t = data.teachers.find(x=>x.id===tid);
+  t.students.push({ id: genId(), name, phone, code, scores: [] });
+  save(); renderStudents();
+  studentName.value = studentPhone.value = studentCode.value = "";
+};
+
+function renderStudents(){
+  const tid = teacherSelect.value;
+  const t = data.teachers.find(x=>x.id===tid);
+  if(!t) return studentsList.innerHTML = "";
+  if(!t.students.length) return studentsList.innerHTML = "<p>دانش‌آموزی ندارد</p>";
+  studentsList.innerHTML = t.students.map(s=>`
+    <div class='mt-2 border-b border-gray-700 pb-1 flex justify-between'>
+      <span>${s.name} (${s.code})</span>
+      <div class='flex gap-2'>
+        <button onclick="gradeStudent('${tid}','${s.id}')" class='text-green-400 text-sm'>نمره‌دهی</button>
+        <button onclick="deleteStudent('${tid}','${s.id}')" class='text-red-400 text-sm'>حذف</button>
+      </div>
+    </div>
+  `).join("");
+}
+teacherSelect.onchange = renderStudents;
+
+// نمره‌دهی
+function gradeStudent(tid,sid){
+  const t = data.teachers.find(x=>x.id===tid);
+  const s = t.students.find(x=>x.id===sid);
+  const emla = parseInt(prompt("نمره املا (0-100):"))||0;
+  const oral = parseInt(prompt("نمره شفاهی (0-100):"))||0;
+  const written = parseInt(prompt("نمره کتبی (0-100):"))||0;
+  s.scores.push({ date:new Date().toLocaleString('fa-IR'), emla, oral, written });
+  save();
+}
+
+// تایمر کلاس
+function startTimer(mins){
+  remainingSeconds = mins*60;
+  document.getElementById("timerBox").classList.remove("hidden");
+  updateTimer();
+  timerInterval = setInterval(()=>{
+    remainingSeconds--;
+    updateTimer();
+  },1000);
+}
+
+function updateTimer(){
+  let m = Math.floor(Math.abs(remainingSeconds)/60);
+  let s = Math.abs(remainingSeconds)%60;
+  document.getElementById("timerDisplay").innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  if(remainingSeconds===0) document.getElementById("timerBox").classList.add("border-green-400");
+}
+
+function stopTimer(){
+  clearInterval(timerInterval);
+  document.getElementById("timerBox").classList.add("hidden");
+}
+
+// شروع کلاس
+document.getElementById("startClass").onclick = () => {
+  const mins = parseInt(prompt("مدت کلاس (۳۰ تا ۱۲۰ دقیقه):"));
+  if(!mins || mins<30 || mins>120) return alert("مدت معتبر نیست");
+  startTimer(mins);
+  activeSession = { id: genId(), start: Date.now(), duration: mins };
+};
+
+// پایان کلاس
+document.getElementById("endClass").onclick = () => {
+  if(!activeSession) return alert("کلاسی در حال برگزاری نیست");
+  activeSession.end = Date.now();
+  const tid = teacherSelect.value;
+  if(!tid) return alert("معلم انتخاب نشده");
+  const t = data.teachers.find(x=>x.id===tid);
+  t.sessions.push(activeSession);
+  save();
+  stopTimer();
+  alert("کلاس ذخیره شد");
+  activeSession=null;
+};
+
+// حذف‌ها
+function deleteTeacher(id){
+  if(!confirm("حذف معلم و داده‌هایش؟")) return;
+  data.teachers = data.teachers.filter(t=>t.id!==id);
+  save(); renderTeachers(); renderStudents();
+}
+
+function deleteStudent(tid,sid){
+  const t = data.teachers.find(x=>x.id===tid);
+  t.students = t.students.filter(s=>s.id!==sid);
+  save(); renderStudents();
+}
+
+// گزارش
+document.getElementById("showReports").onclick = () => {
+  const pass = prompt("رمز ورود گزارش:");
+  if(pass!=="2424") return alert("رمز اشتباه است");
+  let html = "<h2 class='text-2xl font-bold text-green-400 mb-4'>📋 گزارش‌ها</h2>";
+  data.teachers.forEach(t=>{
+    html += `<div class='bg-gray-700 p-4 mb-4 rounded'><h3 class='text-lg font-bold text-white mb-2'>${t.name} (${t.phone})</h3>`;
+    t.students.forEach(s=>{
+      html += `<div class='border-b border-gray-600 pb-1 mb-1'>
+        <strong>${s.name}</strong> (${s.code})<br>`;
+      if(!s.scores.length) html += "<span class='text-gray-400 text-sm'>نمره‌ای ثبت نشده</span>";
+      else s.scores.forEach(sc=> html += `<span class='text-sm'>📅 ${sc.date} — املا: ${sc.emla} / شفاهی: ${sc.oral} / کتبی: ${sc.written}</span><br>`);
+      html += `</div>`;
+    });
+    html += "</div>";
+  });
+  const delAll = "<button onclick='deleteAllData()' class='bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded font-bold mt-4'>حذف همه داده‌ها</button>";
+  document.body.innerHTML = html + delAll;
+};
+
+function deleteAllData(){
+  if(confirm("همه داده‌ها حذف شوند؟")){
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+}
+</script>
+
+</body>
+</html>
